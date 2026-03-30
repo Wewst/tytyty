@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#000000" />
+  <title>Анонимный тест</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #000000;
+      --fg: #ffffff;
+      --glass: rgba(255, 255, 255, 0.06);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-highlight: rgba(255, 255, 255, 0.12);
+      --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+      --ease-spring: cubic-bezier(0.34, 1.2, 0.64, 1);
+      --blur: 24px;
+      --ui-top-offset: 72px; /* чтобы контент не прятался под Telegram’ом сверху */
+      --screen-bottom-pad: 120px; /* место под фиксированную нижнюю панель */
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Liquid glass base */
+    .glass {
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 50%, rgba(255, 255, 255, 0.07) 100%);
+      background-size: 220% 220%;
+      backdrop-filter: blur(var(--blur)) saturate(1.35);
+      -webkit-backdrop-filter: blur(var(--blur)) saturate(1.35);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+      animation: glassDrift 9s ease-in-out infinite;
+    }
+
+    @keyframes glassDrift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .glass-strong {
+      background: rgba(255, 255, 255, 0.09);
+      backdrop-filter: blur(40px) saturate(1.5);
+      -webkit-backdrop-filter: blur(40px) saturate(1.5);
+    }
+
+    #app {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      background:
+        radial-gradient(ellipse 120% 80% at 50% -20%, rgba(255, 255, 255, 0.08) 0%, transparent 50%),
+        radial-gradient(ellipse 80% 50% at 100% 100%, rgba(255, 255, 255, 0.04) 0%, transparent 45%),
+        var(--bg);
+    }
+
+    /* Overlay modals */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: calc(24px + var(--ui-top-offset)) 24px 24px;
+      background: rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s var(--ease-ios);
+    }
+
+    .overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      max-width: 340px;
+      width: 100%;
+      padding: 28px 24px;
+      transform: scale(0.92) translateY(16px);
+      opacity: 0;
+      transition:
+        transform 0.45s var(--ease-spring),
+        opacity 0.35s var(--ease-ios);
+    }
+
+    .overlay.visible .modal-card {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+    }
+
+    .modal-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .modal-text {
+      font-size: 0.95rem;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.92);
+      text-align: center;
+    }
+
+    .btn-primary {
+      margin-top: 22px;
+      width: 100%;
+      padding: 16px 20px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 14px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-ios), opacity 0.2s, background 0.2s;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+      opacity: 0.92;
+    }
+
+    /* Intro */
+    #screen-intro {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: calc(32px + var(--ui-top-offset)) 24px 100px;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.5s var(--ease-ios), transform 0.55s var(--ease-spring);
+    }
+
+    #screen-intro.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .logo-wrap {
+      width: 88px;
+      height: 88px;
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 28px;
+      font-size: 2rem;
+      animation: float 6s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .intro-hint {
+      font-size: 0.85rem;
+      color: rgba(255, 255, 255, 0.55);
+      margin-top: 16px;
+      text-align: center;
+      max-width: 280px;
+    }
+
+    .btn-start {
+      margin-top: 36px;
+      padding: 18px 48px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 16px;
+      cursor: pointer;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: transform 0.25s var(--ease-spring), box-shadow 0.3s, background 0.25s;
+    }
+
+    .btn-start:active {
+      transform: scale(0.96);
+    }
+
+    /* Quiz */
+    #screen-quiz {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      padding: calc(16px + var(--ui-top-offset)) 20px var(--screen-bottom-pad);
+      overflow: hidden;
+      height: 100%;
+    }
+
+    #screen-quiz.active {
+      display: flex;
+      animation: slideIn 0.45s var(--ease-ios) forwards;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(12px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .progress-wrap {
+      margin-bottom: 18px;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      padding-top: 6px;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      background: linear-gradient(to bottom, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0) 100%);
+    }
+
+    .progress-label {
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0.45);
+      margin-bottom: 8px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .progress-bar {
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #fff;
+      border-radius: 2px;
+      transition: width 0.5s var(--ease-ios);
+    }
+
+    .question-card {
+      flex: 0 1 auto;
+      height: auto;
+      max-height: calc(100vh - var(--ui-top-offset) - 210px);
+      max-height: calc(100dvh - var(--ui-top-offset) - 210px);
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 22px 20px;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+    }
+
+    @keyframes qEnter {
+      from {
+        opacity: 0;
+        transform: translate3d(0, 18px, 0) scale(0.99);
+        filter: blur(7px);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+        filter: blur(0);
+      }
+    }
+
+    .q-inner {
+      animation: qEnter 360ms var(--ease-ios) both;
+    }
+
+    .q-title {
+      font-size: 1.12rem;
+      font-weight: 600;
+      line-height: 1.35;
+      margin-bottom: 20px;
+      letter-spacing: -0.02em;
+    }
+
+    .q-sub {
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.5);
+      margin-bottom: 16px;
+    }
+
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .opt {
+      display: flex;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+      padding: 16px 18px;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: transform 0.2s var(--ease-ios), background 0.2s, border-color 0.2s;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      color: #fff;
+      font-size: 0.95rem;
+      text-align: left;
+      width: 100%;
+    }
+
+    .opt:active {
+      transform: scale(0.98);
+    }
+
+    .opt.selected {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: rgba(255, 255, 255, 0.35);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+      animation: optSelect 260ms var(--ease-ios) both;
+    }
+
+    @keyframes optSelect {
+      from { transform: translateY(2px) scale(0.985); }
+      to { transform: translateY(0) scale(1); }
+    }
+
+    .opt.multi::before {
+      content: "";
+      width: 20px;
+      height: 20px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-radius: 6px;
+      margin-right: 14px;
+      flex-shrink: 0;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .opt.multi.selected::before {
+      background: #fff;
+      border-color: #fff;
+    }
+
+    .story-area {
+      width: 100%;
+      min-height: 160px;
+      padding: 16px;
+      border-radius: 14px;
+      border: 1px solid var(--glass-border);
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      font-size: 0.95rem;
+      font-family: inherit;
+      resize: vertical;
+      margin-bottom: 16px;
+    }
+
+    .story-area::placeholder {
+      color: rgba(255, 255, 255, 0.35);
+    }
+
+    .btn-next {
+      width: 100%;
+      padding: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 14px;
+      font-weight: 600;
+      font-size: 1rem;
+      color: #fff;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      cursor: pointer;
+      margin-top: 8px;
+      transition: transform 0.2s var(--ease-ios), opacity 0.2s;
+    }
+
+    .btn-next:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .btn-next:not(:disabled):active {
+      transform: scale(0.98);
+    }
+
+    /* Bottom tab bar */
+    .tab-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0));
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      z-index: 50;
+      background: linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.75) 60%, transparent 100%);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transform: translateY(100%);
+      opacity: 0;
+      transition: transform 0.45s var(--ease-spring), opacity 0.35s var(--ease-ios);
+    }
+
+    .tab-bar.visible {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    .tab-btn {
+      flex: 1;
+      max-width: 200px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      color: #fff;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .tab-btn.active {
+      background: rgba(255, 255, 255, 0.2);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .tab-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Stories screen */
+    #screen-stories {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      padding: calc(20px + var(--ui-top-offset)) 20px var(--screen-bottom-pad);
+      overflow: hidden;
+    }
+
+    #screen-stories.active {
+      display: flex;
+      animation: slideIn 0.4s var(--ease-ios);
+    }
+
+    .stories-head {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .stories-sub {
+      font-size: 0.85rem;
+      color: rgba(255, 255, 255, 0.5);
+      margin-bottom: 20px;
+    }
+
+    .stories-list {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .story-item {
+      padding: 18px;
+      border-radius: 16px;
+      animation: cardIn 0.4s var(--ease-ios) backwards;
+    }
+
+    .story-item:nth-child(1) { animation-delay: 0.05s; }
+    .story-item:nth-child(2) { animation-delay: 0.1s; }
+    .story-item:nth-child(3) { animation-delay: 0.15s; }
+
+    @keyframes cardIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .story-meta {
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.4);
+      margin-bottom: 10px;
+      letter-spacing: 0.04em;
+    }
+
+    .story-body {
+      font-size: 0.92rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .empty-stories {
+      text-align: center;
+      color: rgba(255, 255, 255, 0.45);
+      padding: 40px 20px;
+      font-size: 0.95rem;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Welcome privacy modal -->
+    <div id="welcomeOverlay" class="overlay" aria-hidden="true">
+      <div class="modal-card glass glass-strong">
+        <div class="modal-title">Полная анонимность</div>
+        <p class="modal-text">
+          Это полностью анонимное тестирование. Мы не собираем имена, контакты и не передаём данные третьим лицам. Отвечайте честно — так результат будет для вас полезнее.
+        </p>
+        <button type="button" class="btn-primary" id="welcomeOk">Понятно</button>
+      </div>
+    </div>
+
+    <!-- Completion modal -->
+    <div id="doneOverlay" class="overlay" aria-hidden="true">
+      <div class="modal-card glass glass-strong">
+        <div class="modal-title">Тест завершён</div>
+        <p class="modal-text">
+          Спасибо, что прошли тест. Истории сохраняются анонимно и доступны вам на других ваших устройствах через Telegram.
+        </p>
+        <button type="button" class="btn-primary" id="doneOk">Хорошо</button>
+      </div>
+    </div>
+
+    <!-- Intro -->
+    <section id="screen-intro">
+      <div class="logo-wrap glass glass-strong">◇</div>
+      <p class="intro-hint">Короткий анонимный опросник для саморефлексии. Без регистрации и следа.</p>
+      <button type="button" class="btn-start" id="btnStart">Начать тест</button>
+    </section>
+
+    <!-- Quiz -->
+    <section id="screen-quiz">
+      <div class="progress-wrap">
+        <div class="progress-label" id="progressLabel">Вопрос 1 из 8</div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+      <div class="question-card glass" id="questionCard">
+        <!-- injected -->
+      </div>
+    </section>
+
+    <!-- Stories -->
+    <section id="screen-stories">
+      <h2 class="stories-head">Реальные истории</h2>
+      <p class="stories-sub">Анонимные тексты, которые участники оставили в последнем вопросе. Имена не используются.</p>
+      <div class="stories-list" id="storiesList"></div>
+    </section>
+
+    <!-- Tab bar (after test) -->
+    <nav class="tab-bar" id="tabBar" aria-label="Разделы">
+      <button type="button" class="tab-btn" id="tabTest" data-view="test">Тест</button>
+      <button type="button" class="tab-btn active" id="tabStories" data-view="stories">Реальные истории</button>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      var tg = window.Telegram && window.Telegram.WebApp;
+      function hapticLight() {
+        if (tg && tg.HapticFeedback) try { tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+      }
+
+      function safeBlurActiveElement() {
+        var ae = document.activeElement;
+        if (!ae) return;
+        var tag = (ae.tagName || '').toLowerCase();
+        if (tag === 'textarea' || tag === 'input') {
+          ae.blur();
+        }
+      }
+
+      if (tg) {
+        tg.ready();
+        tg.expand();
+        try {
+          tg.setHeaderColor('#000000');
+          tg.setBackgroundColor('#000000');
+        } catch (e) {}
+      }
+
+      var STORAGE_STORIES = 'anon_test_stories_v1';
+      var STORAGE_COMPLETED = 'anon_test_completed_v1';
+      var storiesCache = [];
+      var hasCompletedTest = false;
+
+      function cloudGetItem(key) {
+        return new Promise(function (resolve) {
+          if (!tg || !tg.CloudStorage || typeof tg.CloudStorage.getItem !== 'function') {
+            resolve(null);
+            return;
+          }
+          try {
+            tg.CloudStorage.getItem(key, function (err, value) {
+              if (err) resolve(null);
+              else resolve(value || null);
+            });
+          } catch (e) {
+            resolve(null);
+          }
+        });
+      }
+
+      function cloudSetItem(key, value) {
+        return new Promise(function (resolve) {
+          if (!tg || !tg.CloudStorage || typeof tg.CloudStorage.setItem !== 'function') {
+            resolve(false);
+            return;
+          }
+          try {
+            tg.CloudStorage.setItem(key, value, function (err) {
+              resolve(!err);
+            });
+          } catch (e) {
+            resolve(false);
+          }
+        });
+      }
+
+      function loadStories() {
+        return storiesCache.slice();
+      }
+
+      async function persistStories() {
+        var data = JSON.stringify(storiesCache.slice(0, 200));
+        try { localStorage.setItem(STORAGE_STORIES, data); } catch (e) {}
+        await cloudSetItem(STORAGE_STORIES, data);
+      }
+
+      async function setCompletedFlag(value) {
+        hasCompletedTest = !!value;
+        var s = hasCompletedTest ? '1' : '0';
+        try { localStorage.setItem(STORAGE_COMPLETED, s); } catch (e) {}
+        await cloudSetItem(STORAGE_COMPLETED, s);
+      }
+
+      async function initPersistence() {
+        var localStoriesRaw = null;
+        var cloudStoriesRaw = null;
+        var localCompletedRaw = null;
+        var cloudCompletedRaw = null;
+
+        try { localStoriesRaw = localStorage.getItem(STORAGE_STORIES); } catch (e) {}
+        try { localCompletedRaw = localStorage.getItem(STORAGE_COMPLETED); } catch (e) {}
+        cloudStoriesRaw = await cloudGetItem(STORAGE_STORIES);
+        cloudCompletedRaw = await cloudGetItem(STORAGE_COMPLETED);
+
+        var storiesRaw = cloudStoriesRaw || localStoriesRaw;
+        var completedRaw = cloudCompletedRaw || localCompletedRaw || '0';
+
+        try {
+          storiesCache = storiesRaw ? JSON.parse(storiesRaw) : [];
+          if (!Array.isArray(storiesCache)) storiesCache = [];
+        } catch (e) {
+          storiesCache = [];
+        }
+
+        hasCompletedTest = completedRaw === '1';
+      }
+
+      async function saveStory(text) {
+        var t = (text || '').trim();
+        if (!t) return;
+        var list = loadStories();
+        list.unshift({
+          text: t,
+          at: Date.now()
+        });
+        storiesCache = list.slice(0, 200);
+        await persistStories();
+      }
+
+      var state = {
+        step: 0,
+        answers: {},
+        triedDrugs: null
+      };
+
+      var welcomeOverlay = document.getElementById('welcomeOverlay');
+      var doneOverlay = document.getElementById('doneOverlay');
+      var screenIntro = document.getElementById('screen-intro');
+      var screenQuiz = document.getElementById('screen-quiz');
+      var screenStories = document.getElementById('screen-stories');
+      var questionCard = document.getElementById('questionCard');
+      var progressFill = document.getElementById('progressFill');
+      var progressLabel = document.getElementById('progressLabel');
+      var tabBar = document.getElementById('tabBar');
+      var storiesList = document.getElementById('storiesList');
+      var refreshNextBtn = function () {};
+
+      function showWelcome() {
+        welcomeOverlay.classList.add('visible');
+        welcomeOverlay.setAttribute('aria-hidden', 'false');
+      }
+
+      function hideWelcome() {
+        welcomeOverlay.classList.remove('visible');
+        welcomeOverlay.setAttribute('aria-hidden', 'true');
+        if (hasCompletedTest) {
+          screenIntro.classList.remove('show');
+          screenIntro.classList.add('hidden');
+          tabBar.classList.add('visible');
+          showStoriesView();
+          renderStoriesList();
+        } else {
+          screenIntro.classList.add('show');
+        }
+      }
+
+      document.getElementById('welcomeOk').addEventListener('click', function () {
+        hapticLight();
+        hideWelcome();
+      });
+
+      function totalSteps() {
+        if (state.answers.q2 === 'yes') return 8;
+        if (state.answers.q2 === 'no' || state.answers.q2 === 'skip') return 7;
+        return 8;
+      }
+
+      function displayStepNum() {
+        if (state.answers.q2 === 'yes') return state.step + 1;
+        if (state.step <= 1) return state.step + 1;
+        return state.step;
+      }
+
+      function setProgress() {
+        var total = totalSteps();
+        var stepNum = displayStepNum();
+        var pct = (stepNum / total) * 100;
+        progressFill.style.width = Math.min(100, pct) + '%';
+        progressLabel.textContent = 'Шаг ' + stepNum + ' из ' + total;
+      }
+
+      function renderQuestion() {
+        screenQuiz.scrollTop = 0;
+        var html = '';
+        var a = state.answers;
+
+        function optsSingle(name, items, selected) {
+          var out = '<div class="options">';
+          items.forEach(function (item) {
+            var sel = selected === item.v ? ' selected' : '';
+            out += '<button type="button" class="opt' + sel + '" data-name="' + name + '" data-value="' + item.v + '">' + item.l + '</button>';
+          });
+          out += '</div>';
+          return out;
+        }
+
+        function optsMulti(name, items, selectedArr) {
+          selectedArr = selectedArr || [];
+          var out = '<p class="q-sub">Можно выбрать несколько вариантов</p><div class="options">';
+          items.forEach(function (item) {
+            var sel = selectedArr.indexOf(item.v) >= 0 ? ' selected' : '';
+            out += '<button type="button" class="opt multi' + sel + '" data-name="' + name + '" data-value="' + item.v + '">' + item.l + '</button>';
+          });
+          out += '</div>';
+          return out;
+        }
+
+        switch (state.step) {
+          case 0:
+            html = '<div class="q-title">1. Ваш возраст:</div>' +
+              optsSingle('q1', [
+                { v: 'u14', l: 'До 14' },
+                { v: '14_17', l: '14–17' },
+                { v: '18_21', l: '18–21' },
+                { v: '22p', l: '22+' }
+              ], a.q1);
+            break;
+          case 1:
+            html = '<div class="q-title">2. Пробовали ли вы наркотики?</div>' +
+              optsSingle('q2', [
+                { v: 'yes', l: 'Да' },
+                { v: 'no', l: 'Нет' },
+                { v: 'skip', l: 'Предпочитаю не отвечать' }
+              ], a.q2);
+            break;
+          case 2:
+            if (a.q2 && a.q2 !== 'yes') {
+              state.step = 3;
+              return renderQuestion();
+            }
+            html = '<div class="q-title">3. Если да — был ли момент, когда вы чувствовали, что теряете контроль?</div>' +
+              optsSingle('q3', [
+                { v: 'yes', l: 'Да' },
+                { v: 'no', l: 'Нет' },
+                { v: 'na', l: 'Не применимо' }
+              ], a.q3);
+            break;
+          case 3:
+            html = '<div class="q-title">4. Есть ли в вашей семье:</div>' +
+              optsMulti('q4', [
+                { v: 'conflict', l: 'Конфликты / агрессия' },
+                { v: 'cold', l: 'Эмоциональная холодность' },
+                { v: 'addict', l: 'Зависимости (алкоголь, наркотики)' },
+                { v: 'hyper', l: 'Гиперконтроль' },
+                { v: 'support', l: 'Поддерживающая атмосфера' },
+                { v: 'other', l: 'Другое' }
+              ], a.q4 || []);
+            break;
+          case 4:
+            html = '<div class="q-title">5. Бывает ли, что вы делаете что-то, чтобы «почувствовать хоть что-то»?</div>' +
+              optsSingle('q5', [
+                { v: 'often', l: 'Часто' },
+                { v: 'sometimes', l: 'Иногда' },
+                { v: 'rare', l: 'Редко' },
+                { v: 'never', l: 'Никогда' }
+              ], a.q5);
+            break;
+          case 5:
+            html = '<div class="q-title">6. Чувствовали ли вы давление попробовать наркотики?</div>' +
+              optsSingle('q6', [
+                { v: 'strong', l: 'Да, сильное' },
+                { v: 'weak', l: 'Было, но слабое' },
+                { v: 'no', l: 'Нет' }
+              ], a.q6);
+            break;
+          case 6:
+            html = '<div class="q-title">7. Чего, по вашему мнению, больше не хватает молодёжи сегодня?</div>' +
+              optsMulti('q7', [
+                { v: 'emo', l: 'Эмоциональной поддержки' },
+                { v: 'adults', l: 'Понимания со стороны взрослых' },
+                { v: 'safe', l: 'Безопасного пространства для выражения себя' },
+                { v: 'confidence', l: 'Уверенности в себе' },
+                { v: 'meaning', l: 'Смысла и целей в жизни' },
+                { v: 'psy', l: 'Психологической устойчивости' },
+                { v: 'stress', l: 'Навыков справляться со стрессом' },
+                { v: 'relations', l: 'Искренних и близких отношений' },
+                { v: 'belong', l: 'Чувства принадлежности (что «я не один»)' },
+                { v: 'freedom', l: 'Свободы быть собой без осуждения' },
+                { v: 'help', l: 'Доступной психологической помощи' },
+                { v: 'family', l: 'Внимания и заботы в семье' },
+                { v: 'orient', l: 'Чётких жизненных ориентиров' },
+                { v: 'edu', l: 'Качественного образования о рисках (в т.ч. наркотиков)' },
+                { v: 'pleasure', l: 'Здоровых способов получать удовольствие' },
+                { v: 'control', l: 'Контроля и границ' },
+                { v: 'env', l: 'Поддерживающего окружения' }
+              ], a.q7 || []);
+            break;
+          case 7:
+            html = '<div class="q-title">8. Расскажите свою историю</div>' +
+              '<p class="q-sub">Не используйте имена — это полностью анонимно.</p>' +
+              '<textarea class="story-area" id="storyInput" placeholder="Место для текста…" rows="6"></textarea>' +
+              '<button type="button" class="btn-next" id="btnDoneTyping">Скрыть клавиатуру</button>' +
+              '<button type="button" class="btn-next" id="btnFinish">Закончить тест</button>';
+            break;
+          default:
+            html = '';
+        }
+
+        questionCard.innerHTML = '<div class="q-inner">' + html + '</div>';
+        var qInner = questionCard.querySelector('.q-inner');
+        bindQuestionHandlers();
+        setProgress();
+
+        var fi = document.getElementById('storyInput');
+        if (fi) {
+          fi.value = a.q8 || '';
+          fi.addEventListener('input', function () {
+            state.answers.q8 = fi.value;
+          });
+          fi.addEventListener('focus', function () {
+            setTimeout(function () {
+              try { fi.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+            }, 120);
+          });
+        }
+
+        if (state.step < 7) {
+          var row = document.createElement('div');
+          row.style.marginTop = '18px';
+          var nextBtn = document.createElement('button');
+          nextBtn.type = 'button';
+          nextBtn.className = 'btn-next';
+          nextBtn.id = 'btnNextQ';
+          nextBtn.textContent = 'Далее';
+          nextBtn.addEventListener('click', function () {
+            if (!canAdvance()) return;
+            if (state.step === 1 && state.answers.q2 && state.answers.q2 !== 'yes') {
+              state.step = 3;
+            } else {
+              state.step++;
+            }
+            renderQuestion();
+          });
+          row.appendChild(nextBtn);
+          if (qInner) qInner.appendChild(row);
+          nextBtn.disabled = !canAdvance();
+          refreshNextBtn = function () {
+            var b = document.getElementById('btnNextQ');
+            if (b) b.disabled = !canAdvance();
+          };
+          refreshNextBtn();
+        } else {
+          refreshNextBtn = function () {};
+        }
+      }
+
+      function escapeHtml(s) {
+        var d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML;
+      }
+
+      function bindQuestionHandlers() {
+        questionCard.querySelectorAll('.opt').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            hapticLight();
+            var name = btn.getAttribute('data-name');
+            var value = btn.getAttribute('data-value');
+            if (btn.classList.contains('multi')) {
+              var arr = state.answers[name] ? state.answers[name].slice() : [];
+              var i = arr.indexOf(value);
+              if (i >= 0) arr.splice(i, 1);
+              else arr.push(value);
+              state.answers[name] = arr;
+              questionCard.querySelectorAll('.opt.multi[data-name="' + name + '"]').forEach(function (b) {
+                var v = b.getAttribute('data-value');
+                b.classList.toggle('selected', arr.indexOf(v) >= 0);
+              });
+            } else {
+              state.answers[name] = value;
+              questionCard.querySelectorAll('.opt[data-name="' + name + '"]').forEach(function (b) {
+                b.classList.toggle('selected', b.getAttribute('data-value') === value);
+              });
+            }
+            if (name === 'q2') {
+              if (value !== 'yes') {
+                delete state.answers.q3;
+              }
+              setProgress();
+            }
+            refreshNextBtn();
+          });
+        });
+
+        var finish = document.getElementById('btnFinish');
+        if (finish) {
+          finish.addEventListener('click', finishTest);
+        }
+        var doneTyping = document.getElementById('btnDoneTyping');
+        if (doneTyping) {
+          doneTyping.addEventListener('click', function () {
+            hapticLight();
+            safeBlurActiveElement();
+          });
+        }
+      }
+
+      function canAdvance() {
+        var a = state.answers;
+        switch (state.step) {
+          case 0: return !!a.q1;
+          case 1: return !!a.q2;
+          case 2:
+            if (!a.q2 || a.q2 !== 'yes') return true;
+            return !!a.q3;
+          case 3: return (a.q4 && a.q4.length > 0);
+          case 4: return !!a.q5;
+          case 5: return !!a.q6;
+          case 6: return (a.q7 && a.q7.length > 0);
+          case 7: return true;
+          default: return false;
+        }
+      }
+
+      async function finishTest() {
+        var ta = document.getElementById('storyInput');
+        var text = ta ? ta.value : (state.answers.q8 || '');
+        safeBlurActiveElement();
+        state.answers.q8 = text;
+        await saveStory(text);
+        await setCompletedFlag(true);
+
+        screenQuiz.classList.remove('active');
+        doneOverlay.classList.add('visible');
+        doneOverlay.setAttribute('aria-hidden', 'false');
+      }
+
+      document.getElementById('doneOk').addEventListener('click', function () {
+        hapticLight();
+        doneOverlay.classList.remove('visible');
+        doneOverlay.setAttribute('aria-hidden', 'true');
+        screenIntro.classList.remove('show');
+        screenIntro.classList.add('hidden');
+        tabBar.classList.add('visible');
+        showStoriesView();
+        renderStoriesList();
+      });
+
+      function showStoriesView() {
+        var doneInfo = document.getElementById('screen-done-info');
+        if (doneInfo) doneInfo.remove();
+        screenQuiz.classList.remove('active');
+        screenStories.classList.add('active');
+        document.getElementById('tabStories').classList.add('active');
+        document.getElementById('tabTest').classList.remove('active');
+      }
+
+      function showTestSummaryView() {
+        screenStories.classList.remove('active');
+        screenIntro.classList.remove('show');
+        screenIntro.classList.add('hidden');
+        screenQuiz.classList.remove('active');
+        var old = document.getElementById('screen-done-info');
+        if (old) old.remove();
+        var done = document.createElement('section');
+        done.id = 'screen-done-info';
+        done.style.cssText = 'flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center;';
+        done.innerHTML = '<div class="glass glass-strong" style="padding:28px;max-width:320px;border-radius:20px;"><div style="font-weight:600;font-size:1.1rem;margin-bottom:12px;">Тест пройден</div><p style="font-size:0.92rem;line-height:1.5;color:rgba(255,255,255,0.85);">Вы уже завершили опрос. Можете снова пройти тест — нажмите кнопку ниже.</p><button type="button" class="btn-primary" id="btnRetake" style="margin-top:20px;">Пройти снова</button></div>';
+        document.getElementById('app').insertBefore(done, tabBar);
+        document.getElementById('btnRetake').addEventListener('click', function () {
+          done.remove();
+          resetTest();
+        });
+      }
+
+      function resetTest() {
+        safeBlurActiveElement();
+        state = { step: 0, answers: {}, triedDrugs: null };
+        screenQuiz.classList.add('active');
+        screenStories.classList.remove('active');
+        renderQuestion();
+        document.getElementById('tabTest').classList.add('active');
+        document.getElementById('tabStories').classList.remove('active');
+      }
+
+      document.getElementById('btnStart').addEventListener('click', function () {
+        hapticLight();
+        screenIntro.classList.remove('show');
+        screenIntro.classList.add('hidden');
+        screenQuiz.classList.add('active');
+        state.step = 0;
+        state.answers = {};
+        renderQuestion();
+      });
+
+      function renderStoriesList() {
+        var list = loadStories();
+        storiesList.innerHTML = '';
+        if (list.length === 0) {
+          storiesList.innerHTML = '<div class="empty-stories glass">Пока нет историй. Истории появятся здесь, когда кто-то поделится ими в восьмом вопросе.</div>';
+          return;
+        }
+        list.forEach(function (item) {
+          var el = document.createElement('article');
+          el.className = 'story-item glass';
+          var date = new Date(item.at);
+          var dateStr = date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+          el.innerHTML = '<div class="story-meta">Анонимно · ' + dateStr + '</div><div class="story-body">' + escapeHtml(item.text) + '</div>';
+          storiesList.appendChild(el);
+        });
+      }
+
+      document.getElementById('tabStories').addEventListener('click', function () {
+        showStoriesView();
+        renderStoriesList();
+      });
+
+      document.getElementById('tabTest').addEventListener('click', function () {
+        screenStories.classList.remove('active');
+        document.getElementById('tabTest').classList.add('active');
+        document.getElementById('tabStories').classList.remove('active');
+        var doneInfo = document.getElementById('screen-done-info');
+        if (doneInfo) {
+          doneInfo.remove();
+        }
+        showTestSummaryView();
+      });
+
+      document.addEventListener('pointerdown', function (e) {
+        var ae = document.activeElement;
+        if (!ae) return;
+        if (ae.id !== 'storyInput') return;
+        if (e.target && e.target.id === 'storyInput') return;
+        safeBlurActiveElement();
+      });
+
+      window.addEventListener('load', async function () {
+        await initPersistence();
+        showWelcome();
+      });
+    })();
+  </script>
+</body>
+</html>
